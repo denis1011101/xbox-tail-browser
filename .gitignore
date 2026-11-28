@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+AppPackages/
+*.user
+*.pfx
+native/*.dll
+native/*.h
