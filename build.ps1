@@ -46,5 +46,17 @@ if ($Package) {
     $packages = Get-ChildItem (Join-Path $PSScriptRoot AppPackages) -Recurse -File |
         Where-Object { $_.Directory.Name -like '*_Test' -and $_.Extension -in '.appx', '.msix' }
     if (!$packages) { throw 'No sideload package found in AppPackages' }
-    $packages | ForEach-Object { Write-Host "Xbox package: $($_.FullName)" }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    foreach ($packageFile in $packages) {
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($packageFile.FullName)
+        try {
+            foreach ($name in 'AppxManifest.xml', 'TailBrowser.exe', 'tailbridge.dll', 'AppxSignature.p7x') {
+                $entry = $archive.GetEntry($name)
+                if (!$entry -or !$entry.Length) { throw "Missing or empty $name in $($packageFile.Name)" }
+                Write-Host "Verified $name ($($entry.Length) bytes)"
+            }
+        } finally { $archive.Dispose() }
+        Write-Host "Xbox package: $($packageFile.FullName)"
+        Get-FileHash -Algorithm SHA256 -LiteralPath $packageFile.FullName | Format-List
+    }
 }
