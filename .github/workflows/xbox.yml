@@ -1,0 +1,45 @@
+name: Xbox package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: native/go.mod
+          cache-dependency-path: native/go.sum
+      - uses: microsoft/setup-msbuild@v2
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+          path-type: inherit
+      - name: Test Go and build signed x64 app
+        shell: powershell
+        run: |
+          $env:Path = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:Path"
+          .\build.ps1 -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Xbox-Tail-Browser-x64
+          path: |
+            AppPackages/**/*_Test/*.appx
+            AppPackages/**/*_Test/*.msix
+            AppPackages/**/*_Test/*.cer
+            AppPackages/**/*_Test/Dependencies/x64/*.appx
+            AppPackages/**/*_Test/Dependencies/x64/*.msix
+            AppPackages/**/*_Test/Dependencies/neutral/*.appx
+            AppPackages/**/*_Test/Dependencies/neutral/*.msix
+          if-no-files-found: error
